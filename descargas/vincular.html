@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Conectar DICCO Alerta</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #11151b;
+        color: #f3f6fa;
+        font:
+          17px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 510px;
+        margin: 0 auto;
+        padding: 36px 24px;
+      }
+      .brand {
+        color: #75baff;
+        font-size: 14px;
+        letter-spacing: 2px;
+        font-weight: 700;
+      }
+      h1 {
+        font-size: 30px;
+        line-height: 1.2;
+        margin: 18px 0;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 0 0 12px;
+      }
+      section {
+        background: #1d242e;
+        border: 1px solid #354252;
+        padding: 22px;
+        border-radius: 16px;
+        margin: 22px 0;
+      }
+      p {
+        color: #c7d1dd;
+      }
+      a {
+        display: block;
+        background: #75baff;
+        color: #071526;
+        font-weight: 700;
+        text-align: center;
+        text-decoration: none;
+        padding: 16px;
+        border-radius: 10px;
+        margin: 14px 0;
+      }
+      .muted {
+        font-size: 14px;
+        color: #abb8c8;
+        overflow-wrap: anywhere;
+      }
+      .error {
+        color: #ffbd8a;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand">DICCO ALERTA</div>
+      <h1>Conectá tu celular con la oficina</h1>
+      <p>Instalá la app y abrila desde esta página para continuar con tu invitación.</p>
+      <p id="office" class="muted" hidden></p>
+      <section>
+        <h2>1. Instalá la app Android</h2>
+        <p>
+          Instalá la versión de DICCO que te entrega tu oficina. Si ya está instalada, continuá al
+          paso 2.
+        </p>
+        <a href="https://github.com/ApkAgent/ApkAgent.github.io/releases/download/app/DICCO-Alerta.apk" id="download" download="DICCO-Alerta.apk">Descargar DICCO Alerta</a>
+        <p class="muted">
+          Android te pedirá confirmar la instalación. Después volvé a esta página.
+        </p>
+      </section>
+      <section>
+        <h2>2. Continuá en DICCO</h2>
+        <p id="instructions">
+          La app prepara la conexión y envía tu solicitud al operador. Aceptá los permisos que te
+          solicite.
+        </p>
+        <a id="open" hidden>Abrir DICCO y vincular</a>
+        <p id="error" role="alert" class="error" hidden></p>
+        <p id="fallback" class="muted" hidden>
+          Si la app no se abre, terminá de instalarla y volvé a tocar «Abrir DICCO y vincular».
+        </p>
+      </section>
+      <p class="muted">La contraseña del operador no se necesita en este celular.</p>
+    </main>
+    <script>
+      const renderInvitation = () => {
+        const open = document.getElementById('open');
+        const error = document.getElementById('error');
+        open.hidden = true;
+        open.removeAttribute('href');
+        error.hidden = true;
+        document.getElementById('fallback').hidden = true;
+        document.getElementById('office').hidden = true;
+        const fail = (message) => {
+          open.hidden = true;
+          open.removeAttribute('href');
+          error.textContent = message;
+          error.hidden = false;
+        };
+        try {
+          const params = new URLSearchParams(location.hash.slice(1));
+          const invitation = params.get('invitacion') || '';
+          if (
+            params.getAll('servidor').length !== 1 ||
+            params.getAll('invitacion').length !== 1 ||
+            params.getAll('claveRed').length > 1 ||
+            !/^[A-Za-z0-9_-]{43}$/.test(invitation)
+          )
+            throw new Error();
+          const networkKey = params.get('claveRed');
+          if (networkKey !== null && !/^tskey-auth-[A-Za-z0-9_-]{20,200}$/.test(networkKey))
+            throw new Error();
+          const server = new URL(params.get('servidor'));
+          if (
+            server.protocol !== 'https:' ||
+            server.username ||
+            server.password ||
+            server.pathname !== '/' ||
+            server.search ||
+            server.hash
+          )
+            throw new Error();
+          const office = document.getElementById('office');
+          office.textContent = `Oficina: ${server.hostname}`;
+          office.hidden = false;
+          const checkExpiry = () => {
+            if (
+              params.has('vence') &&
+              (!/^\d{13}$/.test(params.get('vence')) || Number(params.get('vence')) <= Date.now())
+            ) {
+              fail(
+                'La invitación venció. Podés instalar la app y pedirle al operador un QR nuevo para vincularte.',
+              );
+              return false;
+            }
+            return true;
+          };
+          if (!checkExpiry()) return;
+          const appUrl = new URL('./abrir.html', location.href);
+          appUrl.hash = params.toString();
+          open.href = appUrl.href;
+          open.hidden = false;
+          open.onclick = (event) => {
+            if (!checkExpiry()) event.preventDefault();
+            else document.getElementById('fallback').hidden = false;
+          };
+          document.onvisibilitychange = () => {
+            if (!document.hidden) checkExpiry();
+          };
+        } catch {
+          fail('Instalá la app y pedile al operador el QR de vinculación de tu oficina.');
+        }
+      };
+      renderInvitation();
+      window.addEventListener('hashchange', renderInvitation);
+    </script>
+  </body>
+</html>
