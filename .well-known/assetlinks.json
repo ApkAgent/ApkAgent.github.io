@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "ar.dicco.alerta",
+      "sha256_cert_fingerprints": [
+        "24:C9:FC:E7:89:5F:85:12:23:55:F8:F1:DB:50:62:95:1E:03:2D:C7:50:11:D6:5B:CB:44:25:4B:AB:63:E2:D9"
+      ]
+    }
+  }
+]
